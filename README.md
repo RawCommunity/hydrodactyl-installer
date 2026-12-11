@@ -13,7 +13,7 @@
   <a href="https://hydrodactyl.dev/docs/hydrodactyl">
     <img src="https://shieldcn.dev/badge/Docs-hydrodactyl.dev-0ea5e9.svg?logo=readme" alt="Documentation">
   </a>
-  <a href="https://github.com/Jaie55/hydrodactyl-installer/issues">
+  <a href="https://github.com/RawCommunity/hydrodactyl-installer/issues">
     <img src="https://shieldcn.dev/badge/Support-Issues-5865F2.svg?logo=github" alt="Support">
   </a>
 </p>
@@ -23,10 +23,10 @@
 <h1 align="center">hydrodactyl-installer</h1>
 
 <p align="center">
-  <a href="https://github.com/Jaie55/hydrodactyl-installer/actions/workflows/shellcheck.yml">
+  <a href="https://github.com/RawCommunity/hydrodactyl-installer/actions/workflows/shellcheck.yml">
     <img src="https://shieldcn.dev/badge/Shellcheck-Passing-success.svg?logo=githubactions" alt="Shellcheck">
   </a>
-  <a href="https://github.com/Jaie55/hydrodactyl-installer/releases">
+  <a href="https://github.com/RawCommunity/hydrodactyl-installer/releases">
     <img src="https://shieldcn.dev/badge/Release-v1.0.0-181717.svg?logo=github" alt="Latest release: v1.0.0">
   </a>
   <img src="https://shieldcn.dev/badge/Made%20with-Bash-1f425f.svg?logo=gnubash" alt="Made with Bash">
@@ -84,7 +84,7 @@ Pterodactyl projects.
 
 For help and support regarding the script itself and **not the official
 Hydrodactyl or Pterodactyl projects**, open an issue at
-<https://github.com/Jaie55/hydrodactyl-installer/issues>.
+<https://github.com/RawCommunity/hydrodactyl-installer/issues>.
 
 ## Supported installations
 
@@ -119,7 +119,7 @@ also the update, uninstall, diagnostics and repair actions.
 # Ubuntu Server minimal does not ship curl: install it first
 apt update && apt install -y curl
 
-bash <(curl -fsSL https://raw.githubusercontent.com/Jaie55/hydrodactyl-installer/main/install.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/RawCommunity/hydrodactyl-installer/main/install.sh)
 ```
 
 To pin the installer itself to a tag or branch, set

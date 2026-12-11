@@ -12,7 +12,7 @@ fi
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 INSTALLER_VERSION="1.0.0"
-REPO_SLUG="Jaie55/hydrodactyl-installer"
+REPO_SLUG="RawCommunity/hydrodactyl-installer"
 SCRIPT_REF="${HYDRODACTYL_SCRIPT_REF:-main}"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" >/dev/null 2>&1 && pwd)"
