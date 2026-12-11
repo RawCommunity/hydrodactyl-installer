@@ -90,6 +90,32 @@ assert_eq "parse admin username" "$ADMIN_USERNAME" "admin2"
 assert_eq "parse reset db" "$RESET_DB" "1"
 assert_eq "parse dry run" "$DRY_RUN" "1"
 
+parse_args --doctor
+assert_eq "parse doctor" "$ACTION" "doctor"
+parse_args --health-check
+assert_eq "parse health-check alias" "$ACTION" "doctor"
+parse_args --repair
+assert_eq "parse repair" "$ACTION" "repair"
+parse_args --swap=1G
+assert_eq "parse swap action" "$ACTION" "swap"
+assert_eq "parse swap size" "$SWAP_SIZE" "1G"
+
+if valid_swap_size 2G; then pass "valid swap 2G"; else bad "valid swap 2G"; fi
+if valid_swap_size 512M; then pass "valid swap 512M"; else bad "valid swap 512M"; fi
+if valid_swap_size 64M; then bad "reject swap 64M"; else pass "reject swap 64M"; fi
+if valid_swap_size 2GB; then bad "reject swap 2GB"; else pass "reject swap 2GB"; fi
+
+assert_eq "url host" "$(url_host "https://panel.example.com:8443/app")" "panel.example.com"
+assert_eq "url port explicit" "$(url_port "https://panel.example.com:8443/app")" "8443"
+assert_eq "url port https" "$(url_port "https://panel.example.com")" "443"
+assert_eq "url port http" "$(url_port "http://panel.example.com")" "80"
+
+for fn in run_doctor run_repair run_swap valid_swap_size; do
+    if declare -F "$fn" >/dev/null; then pass "function $fn"; else bad "function $fn"; fi
+done
+if is_container_virt lxc; then pass "container virt lxc"; else bad "container virt lxc"; fi
+if is_container_virt kvm; then bad "kvm is not a container"; else pass "kvm is not a container"; fi
+
 NODE_PORTS="25565-25567,27015"
 panel_api() {
     local method="$1" data="${3:-}"
@@ -164,6 +190,32 @@ assert_eq "test server allocation" "$(jq -r '.allocation.default' "$tmp/server.j
 assert_eq "test server image" "$(jq -r '.docker_image' "$tmp/server.json")" "ghcr.io/pterodactyl/yolks:java_21"
 assert_eq "test server environment" "$(jq -c '.environment' "$tmp/server.json")" '{"SERVER_JARFILE":"server.jar","VANILLA_VERSION":"latest"}'
 assert_eq "test server external id" "$(jq -r '.external_id' "$tmp/server.json")" "hydrodactyl-test-25565"
+
+if (
+    PANEL_DIR="$tmp/panel"
+    mkdir -p "$PANEL_DIR/storage" "$PANEL_DIR/bootstrap/cache"
+    touch "$PANEL_DIR/artisan"
+    printf 'APP_URL=http://localhost\nAPP_KEY=base64:test\n' >"$PANEL_DIR/.env"
+    WEB_USER="$(stat -c '%U' "$PANEL_DIR/storage")"
+    ARCH=amd64
+    cpu_cores() { printf '4\n'; }
+    detect_memory_mb() { printf '4096\n'; }
+    swap_total_mb() { printf '1024\n'; }
+    virt_type() { printf '\n'; }
+    systemctl() { return 0; }
+    panel_docker_installed() { return 1; }
+    daemon_installed() { return 1; }
+    php_fpm_service() { printf 'php8.4-fpm\n'; }
+    db_service() { printf 'mariadb\n'; }
+    curl() { printf '200'; }
+    ufw() { return 1; }
+    firewall-cmd() { return 1; }
+    run_doctor >/dev/null 2>&1
+); then
+    pass "doctor smoke test"
+else
+    bad "doctor smoke test"
+fi
 
 if [[ "$fail" -ne 0 ]]; then
     exit 1

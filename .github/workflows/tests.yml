@@ -22,5 +22,11 @@ jobs:
           php -l config/panel-key.php
           php -l config/panel-check.php
 
+      - name: i18n key parity
+        run: |
+          sed -n 's/^MSG\[\([^]]*\)\].*/\1/p' lang/en.sh | sort > /tmp/en.keys
+          sed -n 's/^MSG\[\([^]]*\)\].*/\1/p' lang/es.sh | sort > /tmp/es.keys
+          diff -u /tmp/en.keys /tmp/es.keys
+
       - name: Unit tests
         run: bash tests/run.sh

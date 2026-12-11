@@ -11,7 +11,7 @@ fi
 
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-INSTALLER_VERSION="0.9.0"
+INSTALLER_VERSION="1.0.0"
 REPO_SLUG="Jaie55/hydrodactyl-installer"
 SCRIPT_REF="${HYDRODACTYL_SCRIPT_REF:-main}"
 
@@ -75,6 +75,8 @@ source "$SCRIPT_DIR/lib/daemons.sh"
 source "$SCRIPT_DIR/lib/maintenance.sh"
 # shellcheck source=lib/panel.sh
 source "$SCRIPT_DIR/lib/panel.sh"
+# shellcheck source=lib/doctor.sh
+source "$SCRIPT_DIR/lib/doctor.sh"
 
 MODE=""
 LANG_CHOICE=""
@@ -84,6 +86,7 @@ RESET_DB="0"
 STALE_DB_RESET="0"
 UPDATE_TARGET=""
 UNINSTALL_TARGET=""
+SWAP_SIZE=""
 INSTALL_TYPE=""
 INSTALL_PANEL="ask"
 INSTALL_DAEMON="0"
@@ -223,6 +226,9 @@ Maintenance
   --uninstall=panel|daemon|all|wings|elytra
                             Uninstall a specific target
   --purge                   With --uninstall, also delete the database and data
+  --doctor, --health-check  Diagnose the panel, daemons and system
+  --repair                  Fix permissions, caches and restart services
+  --swap=SIZE               Create a swap file when none is active (e.g. 2G)
 
 Other
   --local                   Local test install: test mode, localhost domain
@@ -297,6 +303,10 @@ parse_args() {
             --uninstall) ACTION=uninstall ;;
             --uninstall=*) ACTION=uninstall; UNINSTALL_TARGET="${1#*=}" ;;
             --purge) PURGE=1 ;;
+            --doctor | --health-check) ACTION=doctor ;;
+            --repair) ACTION=repair ;;
+            --swap) ACTION=swap; SWAP_SIZE=2G ;;
+            --swap=*) ACTION=swap; SWAP_SIZE="${1#*=}" ;;
             --no-verify) VERIFY=0 ;;
             --lang=*) LANG_CHOICE="${1#*=}" ;;
             -y | --yes) ASSUME_YES=1 ;;
@@ -334,6 +344,10 @@ parse_args() {
         '' | panel | daemon | all | wings | elytra) ;;
         *) die "Invalid uninstall target: $UNINSTALL_TARGET" ;;
     esac
+    if [[ -n "$SWAP_SIZE" ]]; then
+        valid_swap_size "$SWAP_SIZE" ||
+            die "Invalid swap size: $SWAP_SIZE (use e.g. 512M or 2G, minimum 128M)"
+    fi
     case "$PHP_VERSION" in
         8.4 | 8.5) ;;
         *) die "Invalid PHP version: $PHP_VERSION (use 8.4 or 8.5)" ;;
@@ -431,7 +445,9 @@ interactive_menu() {
     printf '  9) %s\n' "$(t menu_check_updates)"
     printf ' 10) %s\n' "$(t menu_update)"
     printf ' 11) %s\n' "$(t menu_uninstall)"
-    printf ' 12) %s\n\n' "$(t menu_quit)"
+    printf ' 12) %s\n' "$(t menu_doctor)"
+    printf ' 13) %s\n' "$(t menu_repair)"
+    printf ' 14) %s\n\n' "$(t menu_quit)"
 
     local choice=''
     read -r -p "$(t menu_choice) [1]: " choice || true
@@ -447,7 +463,9 @@ interactive_menu() {
         9) ACTION=check ;;
         10) ACTION=update ;;
         11) ACTION=uninstall ;;
-        12) exit 0 ;;
+        12) ACTION=doctor ;;
+        13) ACTION=repair ;;
+        14) exit 0 ;;
         *) die "$(t msg_invalid_choice)" ;;
     esac
 }
@@ -557,14 +575,32 @@ print_summary() {
 }
 
 preflight_checks() {
-    local mem disk
+    local mem disk cores swap virt
+    cores="$(cpu_cores)"
+    if [[ "$cores" =~ ^[0-9]+$ ]] && ((cores < 2)); then
+        warn "$(t warn_low_cpu "$cores")"
+    fi
     mem="$(detect_memory_mb 2>/dev/null || true)"
-    if [[ "$mem" =~ ^[0-9]+$ ]] && ((mem > 0 && mem < 1024)); then
+    if [[ "$mem" =~ ^[0-9]+$ ]] && ((mem > 0 && mem < 2048)); then
         warn "$(t warn_low_memory "$mem")"
     fi
     disk="$(df -m / 2>/dev/null | awk 'NR==2 {print $4}' || true)"
-    if [[ "$disk" =~ ^[0-9]+$ ]] && ((disk > 0 && disk < 5120)); then
+    if [[ "$disk" =~ ^[0-9]+$ ]] && ((disk > 0 && disk < 10240)); then
         warn "$(t warn_low_disk "$disk")"
+    fi
+    virt="$(virt_type)"
+    if is_container_virt "$virt"; then
+        if [[ "$INSTALL_DAEMON" == "1" ]]; then
+            warn "$(t warn_container_virt_daemon "$virt")"
+        elif [[ "$MODE" == "docker" ]]; then
+            warn "$(t warn_container_virt_docker "$virt")"
+        fi
+    fi
+    if [[ "$INSTALL_DAEMON" == "1" ]]; then
+        swap="$(swap_total_mb)"
+        if [[ "$swap" =~ ^[0-9]+$ ]] && ((swap == 0)); then
+            warn "$(t warn_no_swap)"
+        fi
     fi
     if [[ "$DEPLOY_ENV" == "production" && -n "$DOMAIN" ]] && ! is_local_domain "$DOMAIN" &&
         ! getent hosts "$DOMAIN" >/dev/null 2>&1; then
@@ -730,6 +766,15 @@ main() {
         uninstall)
             uninstall_all
             exit 0
+            ;;
+        doctor)
+            if run_doctor; then exit 0; else exit 1; fi
+            ;;
+        repair)
+            if run_repair; then exit 0; else exit 1; fi
+            ;;
+        swap)
+            if run_swap "$SWAP_SIZE"; then exit 0; else exit 1; fi
             ;;
     esac
 

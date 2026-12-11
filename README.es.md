@@ -27,7 +27,7 @@
     <img src="https://shieldcn.dev/badge/Shellcheck-Passing-success.svg?logo=githubactions" alt="Shellcheck">
   </a>
   <a href="https://github.com/Jaie55/hydrodactyl-installer/releases">
-    <img src="https://shieldcn.dev/badge/Versi%C3%B3n-v0.9.0-181717.svg?logo=github" alt="Última versión: v0.9.0">
+    <img src="https://shieldcn.dev/badge/Versi%C3%B3n-v1.0.0-181717.svg?logo=github" alt="Última versión: v1.0.0">
   </a>
   <img src="https://shieldcn.dev/badge/Hecho%20con-Bash-1f425f.svg?logo=gnubash" alt="Hecho con Bash">
   <img src="https://shieldcn.dev/badge/Plataforma-Linux-f0b429.svg?logo=linux" alt="Plataforma Linux">
@@ -46,9 +46,10 @@ Este script no está asociado con los proyectos oficiales de Hydrodactyl,
 Blueprint ni Pterodactyl.
 
 > [!NOTE]
-> La v0.9.0 es una versión temprana. El instalador se ha validado de forma
-> estática (`bash -n`, Shellcheck, paridad de claves EN/ES); pruébalo en una VM
-> desechable antes de usarlo en una máquina de producción.
+> La v1.0.0 es la primera versión estable: incluye instalación, actualización,
+> desinstalación, diagnóstico (`--doctor`) y reparación (`--repair`). Como con
+> cualquier instalador que se ejecuta como root, pruébalo en una VM desechable
+> antes de usarlo en producción.
 
 ## Características
 
@@ -59,6 +60,11 @@ Blueprint ni Pterodactyl.
   `--update`).
 - **Desinstalador** — elimina el panel, los daemons o ambos, junto con sus
   servicios y su configuración (`--uninstall`, `--purge` para borrar bases de datos y datos).
+- **Diagnóstico** — `--doctor` comprueba requisitos del sistema, servicios,
+  puertos, respuesta HTTP del panel, certificado HTTPS y cortafuegos, y sugiere
+  la reparación.
+- **Reparación** — `--repair` corrige permisos y cachés del panel y reinicia los
+  servicios necesarios; `--swap=SIZE` crea un fichero de swap si no hay ninguno.
 - **Nodo automático** — el instalador crea la clave de API de aplicación
   automáticamente para un panel local, crea o reutiliza el nodo, añade solo las
   asignaciones que faltan, descarga la configuración del nodo y arranca el
@@ -112,7 +118,8 @@ Sistemas operativos compatibles con este script de instalación.
 ## Uso de los scripts de instalación
 
 Para instalar, ejecuta este comando como root. El menú ofrece todas las
-combinaciones y también las acciones de actualizar y desinstalar.
+combinaciones y también las acciones de actualizar, desinstalar, diagnosticar y
+reparar.
 
 ```bash
 # Ubuntu Server minimal no trae curl: instálalo primero
@@ -122,7 +129,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Jaie55/hydrodactyl-installer
 ```
 
 Para fijar el instalador a una etiqueta o rama, define `HYDRODACTYL_SCRIPT_REF` (por
-ejemplo `HYDRODACTYL_SCRIPT_REF=v0.9.0 bash <(curl ...)`).
+ejemplo `HYDRODACTYL_SCRIPT_REF=v1.0.0 bash <(curl ...)`).
 
 Si `curl` ya está instalado, solo hace falta la última línea. Una vez en
 ejecución, el script instala por su cuenta cualquier dependencia que falte. En
@@ -199,6 +206,9 @@ sudo bash install.sh --daemon=wings --panel-url=http://127.0.0.1 --api-key=hydro
 | `--update[=panel\|daemon]`         | Actualiza el panel, los daemons o ambos                                         |
 | `--uninstall[=panel\|daemon\|all\|wings\|elytra]` | Desinstala los objetivos indicados                              |
 | `--purge`                          | Con `--uninstall`, borra también la base de datos y los directorios de datos     |
+| `--doctor` / `--health-check`      | Diagnostica panel, daemons, servicios, puertos, certificado y cortafuegos        |
+| `--repair`                         | Corrige permisos y cachés y reinicia los servicios necesarios                    |
+| `--swap=SIZE`                      | Crea un fichero de swap si no hay ninguno activo (ej. `2G`, mínimo `128M`)        |
 | `--ssl`                            | Pide un certificado gratuito con Let's Encrypt                                  |
 | `--no-verify`                      | Omite la comprobación final de que el panel responde (CI/pruebas locales)        |
 | `--dry-run`                        | Muestra el plan y sale sin instalar                                             |
@@ -250,7 +260,7 @@ sudo bash install.sh --update=daemon
 - Panel Docker: descarga la última imagen y recrea los contenedores.
 - Daemons: descarga el último binario de Wings/Elytra y reinicia el servicio.
 
-El menú interactivo (opciones 9/10) ofrece las mismas acciones.
+El menú interactivo (opciones 9 y 10) ofrece las mismas acciones.
 
 ## Desinstalar
 
@@ -269,6 +279,28 @@ sudo bash install.sh --uninstall --purge
 
 Sin `--purge` se conservan la base de datos del panel y los directorios de
 datos de los daemons (`/srv/pterodactyl`, `/var/lib/pterodactyl`).
+
+## Diagnóstico y reparación
+
+El script también puede revisar y reparar una instalación existente sin
+reinstalarla:
+
+```bash
+# Comprobación de solo lectura: sale con código 1 si encuentra un problema
+sudo bash install.sh --doctor
+
+# Corrige permisos y cachés y reinicia los servicios necesarios
+sudo bash install.sh --repair
+
+# Crea un fichero de swap de 2 GB si no hay swap activa
+sudo bash install.sh --swap=2G
+```
+
+`--doctor` revisa CPU, RAM, disco, swap y virtualización; ficheros del panel,
+`.env` y `APP_KEY`; estado de los servicios (nginx, PHP-FPM, MariaDB/MySQL,
+Redis, cola); contenedores Docker; respuesta HTTP del panel; puertos y
+configuración del nodo; estado del cortafuegos; y caducidad del certificado
+HTTPS. El menú interactivo (opciones 12 y 13) ofrece las mismas acciones.
 
 ## Prueba local sin DNS
 
@@ -376,6 +408,8 @@ descarga y configura, no incluye su código fuente.
 ## Notas
 
 - El registro completo se escribe en `/var/log/hydrodactyl-installer.log`.
+- Después de instalar o actualizar, ejecuta `--doctor` para verificar servicios,
+  puertos, respuesta del panel y certificado.
 - El script es idempotente en lo posible, pero está pensado para máquinas
   nuevas: haz una copia de seguridad antes de reejecutarlo en un panel en
   producción.
