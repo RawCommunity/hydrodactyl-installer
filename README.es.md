@@ -51,6 +51,8 @@ Blueprint ni Pterodactyl.
 > cualquier instalador que se ejecuta como root, pruébalo en una VM desechable
 > antes de usarlo en producción.
 
+Guía completa: [Instalador de Hydrodactyl](https://www.rawcommunity.es/docs/hydrodactyl-installer).
+
 ## Características
 
 - **Instalador** — todas las combinaciones: solo panel (Docker o nativo),

@@ -50,6 +50,8 @@ Pterodactyl projects.
 > (`--doctor`) and repair (`--repair`) are included. As with any installer that
 > runs as root, test it on a throwaway VM before using it in production.
 
+Full guide: [Hydrodactyl Installer](https://www.rawcommunity.es/docs/hydrodactyl-installer).
+
 ## Features
 
 - **Installer** — every combination: panel only (Docker or native), panel +
